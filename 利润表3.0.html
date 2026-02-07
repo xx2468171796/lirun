@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能家居项目盈亏测算表</title>
+    <style>
+        /* 页面整体样式 */
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            color: #ffffff;
+            margin: 0;
+            padding: 20px 0;
+            background-color: #4CAF50;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .input-row label {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .input-row input {
+            width: 200px;
+            padding: 10px;
+            font-size: 1.5rem;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            color: red;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-row span {
+            font-size: 1.5rem;
+            color: #333;
+        }
+
+        .input-row .note {
+            font-size: 1.1rem;
+            color: #555;
+            margin-left: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #f8f8f8;
+            font-weight: 600;
+        }
+
+        td {
+            font-size: 1rem;
+        }
+
+        .input-box {
+            width: 100%;
+            max-width: 80px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .result-box {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 10px;
+            background: #f8f8f8;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-box span {
+            color: #4CAF50;
+        }
+
+        .remarks {
+            margin-top: 20px;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #555;
+            padding: 10px;
+            background: #f8f8f8;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        ul {
+            padding-left: 20px;
+        }
+
+        ul li {
+            margin-bottom: 5px;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            /* 调整输入框和标签为竖直排列 */
+            .input-row {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .input-row label,
+            .input-row input,
+            .input-row span {
+                font-size: 1.2rem;
+            }
+
+            /* 调整表格布局，避免横向滚动 */
+            table {
+                font-size: 1.1rem;
+                margin-top: 15px;
+            }
+
+            th, td {
+                padding: 10px 8px;
+            }
+
+            /* 结果框调整为垂直排列 */
+            .result-box {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            .remarks {
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>智能家居项目盈亏测算表</h1>
+
+    <div class="container">
+        <!-- 营业额输入 -->
+        <div class="input-row">
+            <label for="revenue">营业额：</label>
+            <input type="number" id="revenue" value="200000" oninput="calculate()">
+            <span>元</span>
+            <span class="note">输入对应金额可自动生成净利润（单位：元）</span>
+        </div>
+
+        <!-- 营业额转化为万 -->
+        <div class="input-row">
+            <label for="revenueInWan">转化为万元：</label>
+            <span id="revenueInWan">20</span> 万
+        </div>
+
+        <!-- 表格 -->
+        <table>
+            <thead>
+                <tr>
+                    <th>支出类别</th>
+                    <th>支出明细</th>
+                    <th>备注</th>
+                    <th>单价（元）</th>
+                    <th>数量</th>
+                    <th>小计（元）</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- 人员支出 -->
+                <tr>
+                    <td rowspan="3">人员</td>
+                    <td>运营（获客）</td>
+                    <td>底薪 5000 元</td>
+                    <td><input type="number" id="opCost" class="input-box" value="5000" oninput="calculate()"></td>
+                    <td><input type="number" id="opQty" class="input-box" value="1" oninput="calculate()"></td>
+                    <td id="opTotal">5000</td>
+                </tr>
+                <tr>
+                    <td>销售（转化）</td>
+                    <td>底薪 2500 元 + 10% 项目提成</td>
+                    <td><input type="number" id="salesCost" class="input-box" value="2500" oninput="calculate()"></td>
+                    <td><input type="number" id="salesQty" class="input-box" value="3" oninput="calculate()"></td>
+                    <td id="salesTotal">7500</td>
+                </tr>
+                <tr>
+                    <td>技术（落地）</td>
+                    <td>底薪 3500 元</td>
+                    <td><input type="number" id="techCost" class="input-box" value="3500" oninput="calculate()"></td>
+                    <td><input type="number" id="techQty" class="input-box" value="1" oninput="calculate()"></td>
+                    <td id="techTotal">3500</td>
+                </tr>
+                <!-- 固定支出 -->
+                <tr>
+                    <td>场地/物料开支</td>
+                    <td>场地租金</td>
+                    <td>占营业额2%</td>
+                    <td id="siteCost">0</td>
+                    <td>/</td>
+                    <td id="siteTotal">0</td>
+                </tr>
+                <tr>
+                    <td>水电费</td>
+                    <td>日常水电费用</td>
+                    <td>占营业额1%</td>
+                    <td id="utilityCost">0</td>
+                    <td>/</td>
+                    <td id="utilityTotal">0</td>
+                </tr>
+                <tr>
+                    <td>电商投放</td>
+                    <td>电商平台广告</td>
+                    <td>占营业额7%</td>
+                    <td id="adCost">0</td>
+                    <td>/</td>
+                    <td id="adTotal">0</td>
+                </tr>
+                <tr>
+                    <td>智能家居安装落地费</td>
+                    <td>安装费用</td>
+                    <td>占营业额6%</td>
+                    <td id="installCost">0</td>
+                    <td>/</td>
+                    <td id="installTotal">0</td>
+                </tr>
+                <tr>
+                    <td>总提成+激励</td>
+                    <td>销售提成及奖励</td>
+                    <td>占营业额10%</td>
+                    <td id="bonusCost">0</td>
+                    <td>/</td>
+                    <td id="bonusTotal">0</td>
+                </tr>
+                <tr>
+                    <td>货物成本</td>
+                    <td>商品采购成本</td>
+                    <td>占营业额38%</td>
+                    <td id="goodsCost">0</td>
+                    <td>/</td>
+                    <td id="goodsTotal">0</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="5">支出总计（元）</th>
+                    <th id="totalCost">0</th>
+                </tr>
+            </tfoot>
+        </table>
+
+        <!-- 结果 -->
+        <div class="result-box">
+            <p>老板净利润（纯管理）：<span id="netProfit">¥ 0</span> 元</p>
+            <p>老板参与业务净利润：<span id="selfProfit">¥ 0</span> 元</p>
+        </div>
+
+        <!-- 备注 -->
+        <div class="remarks">
+            <h3>备注：</h3>
+            <ul>
+                <li><b>运营：</b>底薪 5000 元，0-20万为1人，20-50万为2人。</li>
+                <li><b>销售：</b>底薪 2500 元 + 10% 项目提成，0-20万为3人，20-50万为5人，>50万为10人。</li>
+                <li><b>技术：</b>底薪 3500 元，营业额 0-10 万为 1 人，每增加 10 万新增 1 人。</li>
+                <li><b>场地租金：</b>营业额 × 2%</li>
+                <li><b>水电费：</b>营业额 × 1%</li>
+                <li><b>电商投放：</b>营业额 × 7%</li>
+                <li><b>安装费用：</b>营业额 × 6%</li>
+                <li><b>销售提成及奖励：</b>营业额 × 10%</li>
+                <li><b>商品采购成本：</b>营业额 × 38%</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let manualAdjustment = false;
+
+        function calculate() {
+            const revenue = parseFloat(document.getElementById('revenue').value) || 0;
+
+            // 转化为万元并显示
+            const revenueInWan = (revenue / 10000).toFixed(2);
+            document.getElementById('revenueInWan').textContent = revenueInWan;
+
+            // 动态调整人员数量（如果没有手动调整数量）
+            if (!manualAdjustment) {
+                let opQty = 1, salesQty = 3;
+                if (revenue > 200000 && revenue <= 500000) {
+                    opQty = 2;
+                    salesQty = 5;
+                } else if (revenue > 500000) {
+                    opQty = 2;
+                    salesQty = 10;
+                }
+                document.getElementById('opQty').value = opQty;
+                document.getElementById('salesQty').value = salesQty;
+                document.getElementById('techQty').value = Math.max(1, Math.floor(revenue / 100000));
+            }
+
+            // 获取用户输入的数据
+            const opCost = parseFloat(document.getElementById('opCost').value) * parseFloat(document.getElementById('opQty').value);
+            const salesCost = parseFloat(document.getElementById('salesCost').value) * parseFloat(document.getElementById('salesQty').value);
+            const techCost = parseFloat(document.getElementById('techCost').value) * parseFloat(document.getElementById('techQty').value);
+
+            const siteCost = revenue * 0.02;
+            const utilityCost = revenue * 0.01;
+            const adCost = revenue * 0.07;
+            const installCost = revenue * 0.06;
+            const bonusCost = revenue * 0.1;
+            const goodsCost = revenue * 0.38;
+
+            // 显示动态支出
+            document.getElementById('opTotal').textContent = `¥ ${opCost.toFixed(2)}`;
+            document.getElementById('salesTotal').textContent = `¥ ${salesCost.toFixed(2)}`;
+            document.getElementById('techTotal').textContent = `¥ ${techCost.toFixed(2)}`;
+
+            document.getElementById('siteCost').textContent = `¥ ${siteCost.toFixed(2)}`;
+            document.getElementById('siteTotal').textContent = `¥ ${siteCost.toFixed(2)}`;
+
+            document.getElementById('utilityCost').textContent = `¥ ${utilityCost.toFixed(2)}`;
+            document.getElementById('utilityTotal').textContent = `¥ ${utilityCost.toFixed(2)}`;
+
+            document.getElementById('adCost').textContent = `¥ ${adCost.toFixed(2)}`;
+            document.getElementById('adTotal').textContent = `¥ ${adCost.toFixed(2)}`;
+
+            document.getElementById('installCost').textContent = `¥ ${installCost.toFixed(2)}`;
+            document.getElementById('installTotal').textContent = `¥ ${installCost.toFixed(2)}`;
+
+            document.getElementById('bonusCost').textContent = `¥ ${bonusCost.toFixed(2)}`;
+            document.getElementById('bonusTotal').textContent = `¥ ${bonusCost.toFixed(2)}`;
+
+            document.getElementById('goodsCost').textContent = `¥ ${goodsCost.toFixed(2)}`;
+            document.getElementById('goodsTotal').textContent = `¥ ${goodsCost.toFixed(2)}`;
+
+            const totalCost = opCost + salesCost + techCost + siteCost + utilityCost + adCost + installCost + bonusCost + goodsCost;
+            document.getElementById('totalCost').textContent = `¥ ${totalCost.toFixed(2)}`;
+
+            const netProfit = revenue - totalCost;
+            const selfProfit = netProfit + 6000;
+
+            document.getElementById('netProfit').textContent = `¥ ${netProfit.toFixed(2)}`;
+            document.getElementById('selfProfit').textContent = `¥ ${selfProfit.toFixed(2)}`;
+
+            // 显示万元版本
+            document.getElementById('netProfitWan').textContent = `¥ ${ (netProfit / 10000).toFixed(2)} 万`;
+            document.getElementById('selfProfitWan').textContent = `¥ ${ (selfProfit / 10000).toFixed(2)} 万`;
+        }
+
+        // 手动调整触发器
+        document.querySelectorAll('.input-box').forEach(input => {
+            input.addEventListener('input', () => {
+                manualAdjustment = true;
+                calculate();
+            });
+        });
+
+        // 默认调用一次动态计算
+        calculate();
+    </script>
+</body>
+</html>
