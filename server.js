@@ -5,7 +5,7 @@ const path = require('path');
 const https = require('https');
 
 const app = express();
-const PORT = 3210;
+const PORT = 19001;
 
 app.use(cors());
 app.use(express.json());
@@ -90,6 +90,7 @@ const settingsDefaults = [
   { key: 'auth_pass', value: 'ankotti' },
   { key: 'notes', value: JSON.stringify(defaultNotes) },
   { key: 'language', value: 'zh-CN' },
+  { key: 'boss_salary', value: '6000' },
 ];
 const upsertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 settingsDefaults.forEach(s => upsertSetting.run(s.key, s.value));
@@ -242,18 +243,19 @@ app.post('/api/auth', (req, res) => {
 
 // ---------- 设置 ----------
 app.get('/api/settings', (req, res) => {
-  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('input_currency','output_currency','language')").all();
+  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('input_currency','output_currency','language','boss_salary')").all();
   const result = {};
   rows.forEach(r => { result[r.key] = r.value; });
   res.json(result);
 });
 
 app.put('/api/settings', (req, res) => {
-  const { input_currency, output_currency, language } = req.body;
+  const { input_currency, output_currency, language, boss_salary } = req.body;
   if (input_currency) db.prepare("UPDATE settings SET value=? WHERE key='input_currency'").run(input_currency);
   if (output_currency) db.prepare("UPDATE settings SET value=? WHERE key='output_currency'").run(output_currency);
   if (language) db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('language', ?)").run(language);
-  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('input_currency','output_currency','language')").all();
+  if (boss_salary !== undefined) db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('boss_salary', ?)").run(String(boss_salary));
+  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('input_currency','output_currency','language','boss_salary')").all();
   const result = {};
   rows.forEach(r => { result[r.key] = r.value; });
   res.json(result);

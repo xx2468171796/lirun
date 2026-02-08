@@ -32,13 +32,24 @@
       .lang-btn.active{background:rgba(255,255,255,.3);font-weight:600}
       .lang-btn:not(.active){opacity:.7}
       .lang-btn:hover{opacity:1}
+      .expense-excluded td,.expense-excluded .mobile-card-inner{opacity:.35;text-decoration:line-through}
+      .expense-excluded{cursor:pointer;background:#fef2f2!important}
+      .expense-row{cursor:pointer;transition:opacity .2s,background .2s}
+      .expense-row:hover{background:#f9fafb}
+      .mobile-card-row{cursor:pointer;transition:opacity .2s,background .2s}
+      .mobile-card-row.expense-excluded{background:#fef2f2!important}
+      .mobile-card-row.expense-excluded .mobile-card-inner{opacity:.35;text-decoration:line-through}
+      .toggle-hint{font-size:10px;color:#9ca3af;text-align:center;padding:4px 0}
     </style>
 </head>
 <body class="min-h-full bg-gray-50 font-sans text-gray-800 text-base md:text-lg">
 
   <header class="bg-gradient-to-r from-brand-600 to-emerald-500 shadow-lg">
     <div class="max-w-5xl mx-auto px-4 py-5 flex items-center justify-between">
-      <h1 id="pageTitle" class="text-xl md:text-3xl font-bold text-white tracking-tight"></h1>
+      <h1 id="pageTitle" class="text-xl md:text-3xl font-bold text-white tracking-tight flex items-center gap-2">
+        <svg class="w-7 h-7 md:w-8 md:h-8 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+        <span id="pageTitleText"></span>
+      </h1>
       <div class="flex items-center gap-2">
         <div id="langSwitcher" class="flex items-center gap-1 mr-2">
           <button class="lang-btn active" data-lang="zh-CN" title="简体中文">简</button>
@@ -242,6 +253,9 @@
         <div class="bg-gray-50 rounded-lg p-3"><div class="flex items-center justify-between text-sm text-gray-500">
           <span id="lblCurRate"></span>
           <span id="settingsRatePreview" class="font-mono font-bold text-gray-700"></span></div></div>
+        <div><label class="block text-base font-medium text-gray-600 mb-2" id="lblBossSalary"></label>
+          <input type="number" id="settingBossSalary" value="6000" min="0" class="w-full px-3 py-3 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition text-base">
+          <p class="text-xs text-gray-400 mt-1" id="bossSalaryHint"></p></div>
         <div><label class="block text-base font-medium text-gray-600 mb-2" id="lblLanguage"></label>
           <select id="settingLanguage" title="Language" class="w-full px-3 py-3 border border-gray-200 rounded-lg focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition text-base bg-white">
             <option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="en">English</option>
@@ -261,16 +275,17 @@
     let settings={input_currency:'CNY',output_currency:'CNY',language:'zh-CN'};
     let isAuthenticated=false;
     let currentLang='zh-CN';
+    let excludedItems=new Set();
 
     // ==================== i18n ====================
     const I18N={
       'zh-CN':{
-        title:'📊 智能家居项目盈亏测算表',settings:'设置',inputCur:'输入货币:',outputCur:'输出货币:',rate:'汇率:',
-        revenue:'💰 营业额',wan:'万',addExpense:'添加支出项',
-        expenseDetails:'📋 支出明细',thName:'支出名称',thDesc:'说明',thType:'类型',thValue:'值',thQty:'数量',thSubtotal:'小计',thActions:'操作',
-        totalCost:'支出总计',fixed:'固定',percent:'百分比',fixedAmount:'💲 固定金额',revenuePercent:'📊 营业额百分比',
+        title:'智能家居项目盈亏测算表',settings:'设置',inputCur:'输入货币:',outputCur:'输出货币:',rate:'汇率:',
+        revenue:'营业额',wan:'万',addExpense:'添加支出项',
+        expenseDetails:'支出明细',thName:'支出名称',thDesc:'说明',thType:'类型',thValue:'值',thQty:'数量',thSubtotal:'小计',thActions:'操作',
+        totalCost:'支出总计',fixed:'固定',percent:'百分比',fixedAmount:'固定金额',revenuePercent:'营业额百分比',
         netProfit:'老板净利润（纯管理）',selfProfit:'老板参与业务净利润',
-        notes:'📝 备注',addNote:'+ 添加',saveNote:'保存',
+        notes:'备注',addNote:'+ 添加',saveNote:'保存',
         addTitle:'添加支出项',editTitle:'编辑支出项',
         itemName:'支出名称 *',itemDesc:'说明',itemRemark:'备注',itemType:'支出类型 *',
         unitPrice:'单价',pctLabel:'百分比（%）',qty:'数量',
@@ -278,19 +293,21 @@
         confirmDel:'确认删除？',delWarn:'删除后无法恢复，确认要删除该支出项吗？',
         authTitle:'身份验证',authSub:'更改设置需要管理员权限',
         username:'用户名',password:'密码',authErr:'用户名或密码错误',verify:'验证',
-        setTitle:'⚙️ 货币设置',inputCurLbl:'输入货币（营业额/固定支出使用此货币）',
+        setTitle:'系统设置',inputCurLbl:'输入货币（营业额/固定支出使用此货币）',
         outputCurLbl:'输出货币（结果同时显示此货币）',curRate:'当前汇率',
         language:'界面语言',saveSet:'保存设置',
         nameReq:'请输入支出名称',saveFail:'保存失败',delFail:'删除失败',authFail:'验证失败',
-        notesSaved:'备注已保存',newNote:'新备注项',revX:'营业额 ×',autoUpdate:'自动更新'
+        notesSaved:'备注已保存',newNote:'新备注项',revX:'营业额 ×',autoUpdate:'自动更新',
+        bossSalary:'老板参与业务工资',bossSalaryHint:'老板参与业务时额外加回的金额（如自己顶替某岗位的工资）',
+        toggleHint:'单击支出项可切换是否参与计算（用于对照分析）',excludedTag:'已排除'
       },
       'zh-TW':{
-        title:'📊 智能家居項目盈虧測算表',settings:'設置',inputCur:'輸入貨幣:',outputCur:'輸出貨幣:',rate:'匯率:',
-        revenue:'💰 營業額',wan:'萬',addExpense:'添加支出項',
-        expenseDetails:'📋 支出明細',thName:'支出名稱',thDesc:'說明',thType:'類型',thValue:'值',thQty:'數量',thSubtotal:'小計',thActions:'操作',
-        totalCost:'支出總計',fixed:'固定',percent:'百分比',fixedAmount:'💲 固定金額',revenuePercent:'📊 營業額百分比',
+        title:'智能家居項目盈虧測算表',settings:'設置',inputCur:'輸入貨幣:',outputCur:'輸出貨幣:',rate:'匯率:',
+        revenue:'營業額',wan:'萬',addExpense:'添加支出項',
+        expenseDetails:'支出明細',thName:'支出名稱',thDesc:'說明',thType:'類型',thValue:'值',thQty:'數量',thSubtotal:'小計',thActions:'操作',
+        totalCost:'支出總計',fixed:'固定',percent:'百分比',fixedAmount:'固定金額',revenuePercent:'營業額百分比',
         netProfit:'老闆淨利潤（純管理）',selfProfit:'老闆參與業務淨利潤',
-        notes:'📝 備註',addNote:'+ 添加',saveNote:'保存',
+        notes:'備註',addNote:'+ 添加',saveNote:'保存',
         addTitle:'添加支出項',editTitle:'編輯支出項',
         itemName:'支出名稱 *',itemDesc:'說明',itemRemark:'備註',itemType:'支出類型 *',
         unitPrice:'單價',pctLabel:'百分比（%）',qty:'數量',
@@ -298,19 +315,21 @@
         confirmDel:'確認刪除？',delWarn:'刪除後無法恢復，確認要刪除該支出項嗎？',
         authTitle:'身份驗證',authSub:'更改設置需要管理員權限',
         username:'用戶名',password:'密碼',authErr:'用戶名或密碼錯誤',verify:'驗證',
-        setTitle:'⚙️ 貨幣設置',inputCurLbl:'輸入貨幣（營業額/固定支出使用此貨幣）',
+        setTitle:'系統設置',inputCurLbl:'輸入貨幣（營業額/固定支出使用此貨幣）',
         outputCurLbl:'輸出貨幣（結果同時顯示此貨幣）',curRate:'當前匯率',
         language:'界面語言',saveSet:'保存設置',
         nameReq:'請輸入支出名稱',saveFail:'保存失敗',delFail:'刪除失敗',authFail:'驗證失敗',
-        notesSaved:'備註已保存',newNote:'新備註項',revX:'營業額 ×',autoUpdate:'自動更新'
+        notesSaved:'備註已保存',newNote:'新備註項',revX:'營業額 ×',autoUpdate:'自動更新',
+        bossSalary:'老闆參與業務工資',bossSalaryHint:'老闆參與業務時額外加回的金額（如自己頂替某崗位的工資）',
+        toggleHint:'單擊支出項可切換是否參與計算（用於對照分析）',excludedTag:'已排除'
       },
       'en':{
-        title:'📊 Smart Home Profit Calculator',settings:'Settings',inputCur:'Input:',outputCur:'Output:',rate:'Rate:',
-        revenue:'💰 Revenue',wan:'0k',addExpense:'Add Expense',
-        expenseDetails:'📋 Expense Details',thName:'Name',thDesc:'Description',thType:'Type',thValue:'Value',thQty:'Qty',thSubtotal:'Subtotal',thActions:'Actions',
-        totalCost:'Total Cost',fixed:'Fixed',percent:'Percent',fixedAmount:'💲 Fixed Amount',revenuePercent:'📊 Revenue %',
+        title:'Smart Home Profit Calculator',settings:'Settings',inputCur:'Input:',outputCur:'Output:',rate:'Rate:',
+        revenue:'Revenue',wan:'0k',addExpense:'Add Expense',
+        expenseDetails:'Expense Details',thName:'Name',thDesc:'Description',thType:'Type',thValue:'Value',thQty:'Qty',thSubtotal:'Subtotal',thActions:'Actions',
+        totalCost:'Total Cost',fixed:'Fixed',percent:'Percent',fixedAmount:'Fixed Amount',revenuePercent:'Revenue %',
         netProfit:'Net Profit (Management)',selfProfit:'Net Profit (Hands-on)',
-        notes:'📝 Notes',addNote:'+ Add',saveNote:'Save',
+        notes:'Notes',addNote:'+ Add',saveNote:'Save',
         addTitle:'Add Expense',editTitle:'Edit Expense',
         itemName:'Expense Name *',itemDesc:'Description',itemRemark:'Remark',itemType:'Expense Type *',
         unitPrice:'Unit Price',pctLabel:'Percentage (%)',qty:'Quantity',
@@ -318,11 +337,13 @@
         confirmDel:'Confirm Delete?',delWarn:'This action cannot be undone. Delete this expense?',
         authTitle:'Authentication',authSub:'Admin access required to change settings',
         username:'Username',password:'Password',authErr:'Invalid credentials',verify:'Verify',
-        setTitle:'⚙️ Currency Settings',inputCurLbl:'Input Currency (revenue & fixed expenses)',
+        setTitle:'System Settings',inputCurLbl:'Input Currency (revenue & fixed expenses)',
         outputCurLbl:'Output Currency (results also shown in this)',curRate:'Current Rate',
         language:'Language',saveSet:'Save Settings',
         nameReq:'Please enter expense name',saveFail:'Save failed',delFail:'Delete failed',authFail:'Auth failed',
-        notesSaved:'Notes saved',newNote:'New note',revX:'Revenue ×',autoUpdate:'Auto-updated'
+        notesSaved:'Notes saved',newNote:'New note',revX:'Revenue ×',autoUpdate:'Auto-updated',
+        bossSalary:'Boss Hands-on Salary',bossSalaryHint:'Extra amount added back when boss participates in operations (e.g. replacing a position)',
+        toggleHint:'Click an expense to toggle it in/out of calculation (for comparison)',excludedTag:'Excluded'
       }
     };
 
@@ -330,15 +351,15 @@
 
     function applyI18n(){
       const s=id=>document.getElementById(id);
-      s('pageTitle').textContent=t('title');
-      document.title=t('title').replace(/📊\s*/,'');
+      s('pageTitleText').textContent=t('title');
+      document.title=t('title');
       s('settingsBtn').textContent=t('settings');
       s('labelInputCur').textContent=t('inputCur');
       s('labelOutputCur').textContent=t('outputCur');
       s('labelRate').textContent=t('rate');
-      s('revenueLabel').textContent=t('revenue');
+      s('revenueLabel').innerHTML='<svg class="w-5 h-5 inline-block mr-1 -mt-0.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'+t('revenue');
       s('wanUnit').textContent=t('wan');
-      s('expenseTitle').textContent=t('expenseDetails');
+      s('expenseTitle').innerHTML='<svg class="w-5 h-5 inline-block mr-1 -mt-0.5 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>'+t('expenseDetails');
       s('addExpenseBtn').querySelector('span').textContent=t('addExpense');
       s('thName').textContent=t('thName');s('thDesc').textContent=t('thDesc');
       s('thType').textContent=t('thType');s('thValue').textContent=t('thValue');
@@ -348,7 +369,7 @@
       s('totalLabelMobile').textContent=t('totalCost');
       s('netProfitLabel').textContent=t('netProfit');
       s('selfProfitLabel').textContent=t('selfProfit');
-      s('notesTitle').textContent=t('notes');
+      s('notesTitle').innerHTML='<svg class="w-5 h-5 inline-block mr-1 -mt-0.5 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>'+t('notes');
       s('btnAddNote').textContent=t('addNote');
       s('btnSaveNote').textContent=t('saveNote');
       s('lblItemName').innerHTML=t('itemName');
@@ -375,6 +396,8 @@
       s('lblSettingInputCur').textContent=t('inputCurLbl');
       s('lblSettingOutputCur').textContent=t('outputCurLbl');
       s('lblCurRate').textContent=t('curRate');
+      s('lblBossSalary').textContent=t('bossSalary');
+      s('bossSalaryHint').textContent=t('bossSalaryHint');
       s('lblLanguage').textContent=t('language');
       s('btnSetCancel').textContent=t('cancel');
       s('btnSetSave').textContent=t('saveSet');
@@ -427,18 +450,30 @@
     }
 
     // ==================== 渲染表格 ====================
+    function toggleExclude(id){
+      if(excludedItems.has(id)){excludedItems.delete(id);}else{excludedItems.add(id);}
+      renderTable();calculate();
+    }
+
     function renderTable(){
       const tbody=document.getElementById('expenseBody'),mc=document.getElementById('expenseMobileCards');
       tbody.innerHTML='';mc.innerHTML='';
       const iC=settings.input_currency,sC=iC!==settings.output_currency;
+      const hintTr=document.createElement('tr');
+      hintTr.innerHTML=`<td colspan="7" class="toggle-hint">${t('toggleHint')}</td>`;
+      tbody.appendChild(hintTr);
       expenses.forEach(item=>{
+        const isExcluded=excludedItems.has(item.id);
         const tag=item.type==='fixed'
           ?`<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">${t('fixed')}</span>`
           :`<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">${t('percent')}</span>`;
+        const excludedBadge=isExcluded?`<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-600 ml-1">${t('excludedTag')}</span>`:'';
         const vd=item.type==='fixed'?`${getCurrencySymbol(iC)} ${Number(item.value).toLocaleString()}`:`${item.value}%`;
-        const tr=document.createElement('tr');tr.className='hover:bg-gray-50/50 transition';
+        const tr=document.createElement('tr');
+        tr.className=`expense-row${isExcluded?' expense-excluded':''}`;
+        tr.onclick=function(e){if(e.target.closest('button'))return;toggleExclude(item.id);};
         tr.innerHTML=`
-          <td class="px-4 py-3 text-left font-medium text-gray-800">${escapeHtml(item.name)}</td>
+          <td class="px-4 py-3 text-left font-medium text-gray-800">${escapeHtml(item.name)}${excludedBadge}</td>
           <td class="px-4 py-3 text-left text-gray-500">${escapeHtml(item.description||'-')}</td>
           <td class="px-4 py-3 text-center">${tag}</td>
           <td class="px-4 py-3 text-center font-mono">${vd}</td>
@@ -449,9 +484,11 @@
             <button onclick="openDeleteModal(${item.id})" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-red-500 transition"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
           </div></td>`;
         tbody.appendChild(tr);
-        const card=document.createElement('div');card.className='px-4 py-4 space-y-2';
-        card.innerHTML=`
-          <div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="font-bold text-gray-800 text-base">${escapeHtml(item.name)}</span>${tag}</div>
+        const card=document.createElement('div');
+        card.className=`mobile-card-row px-4 py-4 space-y-2${isExcluded?' expense-excluded':''}`;
+        card.onclick=function(e){if(e.target.closest('button'))return;toggleExclude(item.id);};
+        card.innerHTML=`<div class="mobile-card-inner">
+          <div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="font-bold text-gray-800 text-base">${escapeHtml(item.name)}</span>${tag}${excludedBadge}</div>
           <div class="flex items-center gap-1">
             <button onclick="editItem(${item.id})" class="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-blue-500 transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
             <button onclick="openDeleteModal(${item.id})" class="p-2 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-red-500 transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
@@ -460,21 +497,26 @@
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-400">${item.type==='fixed'?`${vd} × ${item.quantity}`:`${t('revX')} ${item.value}%`}</span>
             <div class="text-right"><div class="font-bold text-base text-gray-800 font-mono" id="subtotal-mobile-${item.id}"></div>${sC?`<div class="converted font-mono" id="subtotal-mobile-conv-${item.id}"></div>`:''}</div>
-          </div>`;
+          </div></div>`;
         mc.appendChild(card);
       });
+      // mobile hint
+      const mHint=document.createElement('div');mHint.className='toggle-hint px-4';mHint.textContent=t('toggleHint');
+      mc.insertBefore(mHint,mc.firstChild);
     }
 
     // ==================== 计算逻辑 ====================
     function calculate(){
       const revenue=parseFloat(document.getElementById('revenue').value)||0;
       const iC=settings.input_currency,oC=settings.output_currency,sC=iC!==oC;
+      const bossSalary=parseFloat(settings.boss_salary)||0;
       document.getElementById('revenueInWan').textContent=(revenue/10000).toFixed(2);
       document.getElementById('revenueConverted').textContent=sC?`≈ ${formatCurrency(convertAmount(revenue,iC,oC),oC)}`:'';
       let total=0;
       expenses.forEach(item=>{
         let sub=item.type==='fixed'?item.value*item.quantity:revenue*(item.value/100);
-        total+=sub;
+        const isExcluded=excludedItems.has(item.id);
+        if(!isExcluded) total+=sub;
         const fmt=formatCurrency(sub,iC);
         const el=document.getElementById(`subtotal-${item.id}`);if(el)el.textContent=fmt;
         const em=document.getElementById(`subtotal-mobile-${item.id}`);if(em)em.textContent=fmt;
@@ -488,7 +530,7 @@
       const convHtml=sC?`<div class="converted font-mono">${formatCurrency(convertAmount(total,iC,oC),oC)}</div>`:'';
       document.getElementById('totalCost').innerHTML=tf+convHtml;
       const tmEl=document.getElementById('totalCostMobile');if(tmEl)tmEl.innerHTML=tf+convHtml;
-      const net=revenue-total,self=net+6000;
+      const net=revenue-total,self=net+bossSalary;
       document.getElementById('netProfit').textContent=formatCurrency(net,iC);
       document.getElementById('netProfit').className=`text-3xl md:text-4xl font-bold ${net>=0?'text-brand-600':'text-red-500'}`;
       document.getElementById('selfProfit').textContent=formatCurrency(self,iC);
@@ -532,6 +574,7 @@
         oSel.innerHTML+=`<option value="${c.code}" ${c.code===settings.output_currency?'selected':''}>${c.name} (${c.symbol} ${c.code})</option>`;
       });
       document.getElementById('settingLanguage').value=currentLang;
+      document.getElementById('settingBossSalary').value=settings.boss_salary||'6000';
       updateSettingsRatePreview();
       document.getElementById('settingsModal').classList.remove('hidden');
     }
@@ -546,8 +589,9 @@
       const input_currency=document.getElementById('settingInputCurrency').value;
       const output_currency=document.getElementById('settingOutputCurrency').value;
       const language=document.getElementById('settingLanguage').value;
+      const boss_salary=document.getElementById('settingBossSalary').value;
       try{
-        const res=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({input_currency,output_currency,language})});
+        const res=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({input_currency,output_currency,language,boss_salary})});
         settings=await res.json();
         currentLang=settings.language||'zh-CN';
         closeSettingsModal();applyI18n();updateCurrencyDisplay();renderTable();renderNotes();calculate();
